@@ -249,9 +249,9 @@ u64 mem_get_totalMem(void) {
 	if (totalMem) return totalMem;
 	tr("total: slurp");
 	s = slurp("/proc/meminfo");
-	tr(s ? s : "total: no meminfo");
 	totalMem = s ? (u64)kv(s, "heap", 0) << 10 : 0;
-	tr("total: kv done");
+	/* plain c4m says nothing of its heap (no "heap" line): 1, not 0, to
+	   divide by */
 	if (!totalMem) totalMem = 1;
 	return totalMem;
 }
@@ -624,9 +624,20 @@ VecProc *proc_collect(int no_update) {
 	}
 	else {
 		pc.should_filter = 1;
-		/* an older kernel kills a task for a call it does not have, so
-		   SYS_TASKARGS is not tried: /proc/net/dev came with it (B2) */
-		if (has_taskargs < 0) has_taskargs = file_exists("/proc/net/dev");
+		/* which records the kernel writes: an older kernel kills a task for
+		   a call it does not have, so SYS_TASKARGS is not tried. One
+		   record, asked into a buffer marked past the older record's end
+		   (60 bytes): B2's (68 bytes, with start and tgid, and
+		   SYS_TASKARGS) writes the last of its name there. */
+		if (has_taskargs < 0) {
+			unsigned char *b = (unsigned char *)&snap_t2[0];
+			int k;
+			memset(b, 127, sizeof(struct cpustat_task2));
+			has_taskargs = 0;
+			if (__c4ix_sys(SYS_CPUSTAT, (int)(long)&snap_h, (int)(long)b, 1) >= 1)
+				for (k = (int)sizeof(struct cpustat_task); k < (int)sizeof(struct cpustat_task2); k++)
+					if (b[k] != 127) has_taskargs = 1;
+		}
 		n = __c4ix_sys(SYS_CPUSTAT, (int)(long)&snap_h, has_taskargs ? (int)(long)snap_t2 : (int)(long)snap_t, CPU_MAXT);
 		if (n < 0) n = 0;
 		/* the machine's cycles since boot: every CPU's busy and idle, with the naps */
