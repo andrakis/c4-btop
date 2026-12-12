@@ -1,0 +1,16 @@
+c4-btop: btop translated to C for C4IX
+
+btop
+Copyright 2021 Aristocratos (jakob@qvantnet.com)
+Licensed under the Apache License, Version 2.0 (LICENSE, at the repository's root).
+
+The files under c4/src are a translation of btop's src/*.cpp and src/*.hpp
+(v1.4.8) from C++ into C, made in 2026 by the c4-btop authors. They were
+changed from the original: the C++ standard library and fmt are replaced by
+bt_rt.c; namespaces became name prefixes; the collector thread became one
+loop; exceptions became return values; the GPU, ZFS and RAPL support and the
+BSD and macOS collectors were left out; a collector for C4IX was added. Each
+file's head names the btop file it translates.
+
+c4/tools/gen_wcwidth.py turns btop's include/widechar_width.hpp
+(widecharwidth by ridiculousfish, public domain, CC0) into C.
