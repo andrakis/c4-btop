@@ -1,0 +1,4 @@
+# btop (ports/btop): /bin/btop, the resource monitor, translated to C. In the
+# desktop's Go menu, Accessories, in a Terminal.
+#@app Accessories|Resource Monitor (btop)|btop
+btop: c4ix-btop.c4r
