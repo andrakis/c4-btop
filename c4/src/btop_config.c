@@ -629,3 +629,5 @@ char *cfg_current_config(void) {
 	b_free(&b);
 	return r;
 }
+
+void cfg_force_int(const char *name, int value) { cfg_defaults(); if (map_has(&ints, name)) map_setn(&ints, name, value); }

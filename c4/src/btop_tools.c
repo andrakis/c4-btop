@@ -512,6 +512,10 @@ char *strf_time(const char *strf) {
 	char buf[256];
 	size_t n;
 	if (!bt || !*strf) return ts("");
+#ifdef __C4IX__
+	/* C4IX's strftime has no %X (the locale's time): the C locale's */
+	strf = s_replace(strf, "%X", "%H:%M:%S");
+#endif
 	n = strftime(buf, sizeof buf, strf, bt);
 	return tsn(buf, (int)n);
 }

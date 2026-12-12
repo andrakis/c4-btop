@@ -24,6 +24,7 @@ void *xrealloc(void *p, int n) {
 void *tmp(int n) {
 	Chunk *c;
 	char *p;
+	if (n < 0) n = 0;      /* never a negative length to memset (C4IX's is the host's) */
 	n = (n + 7) & ~7;
 	if (!n) n = 8;
 	for (c = cur; c; c = c->next) {
@@ -65,7 +66,9 @@ int tmp_used(void) {
 }
 
 char *tsn(const char *s, int n) {
-	char *p = tmp(n + 1);
+	char *p;
+	if (n < 0) n = 0;
+	p = tmp(n + 1);
 	if (n > 0) memcpy(p, s, (size_t)n);
 	p[n] = 0;
 	return p;
@@ -230,7 +233,7 @@ int is_in(const char *s, ...) {
 
 /* ---- Buf ---- */
 void b_addn(Buf *b, const char *s, int n) {
-	if (n <= 0) return;
+	if (n <= 0 || !s) return;
 	if (b->n + n + 1 > b->cap) {
 		int c = b->cap ? b->cap : 64;
 		while (c < b->n + n + 1) c *= 2;

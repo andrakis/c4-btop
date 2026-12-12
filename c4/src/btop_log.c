@@ -60,3 +60,8 @@ void logger_write(int l, const char *fmt, ...) {
 	fprintf(f, "%sZ | %s: %s\n", stamp, logger_log_levels[l], msg);
 	fclose(f);
 }
+
+const char **logger_log_levels_list(void) {
+	static const char *l[6] = { "DISABLED", "ERROR", "WARNING", "INFO", "DEBUG", 0 };
+	return l;
+}
