@@ -67,6 +67,14 @@ int input_poll(u64 timeout) {
 		wait.tv_usec = (long)(timeout % 1000) * 1000;
 		waitptr = &wait;
 	}
+	/* BTOP_NOTTY (a test's run): standard input is not a keyboard but what
+	   ran btop -- a shell reading a script -- whose next lines are not keys.
+	   Only BTOP_KEYS's are; otherwise the wait, and no key. */
+	if (getenv("BTOP_NOTTY") && *getenv("BTOP_NOTTY")) {
+		if (waitptr) usleep((int)(timeout * 1000));
+		input_polling = 0;
+		return 0;
+	}
 	if (select(1, &fds, 0, 0, waitptr) > 0) {
 		char buf[1024];
 		int count;

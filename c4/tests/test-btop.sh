@@ -43,7 +43,9 @@ E="HOME=/tmp BTOP_NOTTY=1 BTOP_SIZE=40x120 BTOP_TIME=1765000000 BTOP_FRAMES=3"
 sed -i 's|^\ttmp/:$|\ttmp/:\n\t\tkeys.txt: keys.txt|' $W/c4ix.vfs.txt
 ( cd $W && find . -type f ! -name c4ix.sizes -printf '%s %P\n' > c4ix.sizes )
 R=$(pwd)
-( cd $W && timeout 3600 stdbuf -o0 $R/c4m32 $R/load-c4r.c -- $R/$IMAGES/c4ix32.c4r < in.txt > raw.txt 2> err.txt ) || true
+# under script(1), so what C4IX wrote is kept if c4m32 itself falls over
+# (stdbuf cannot: its library is 64-bit, c4m32 is not)
+( cd $W && timeout 3600 script -q -f -e -c "$R/c4m32 $R/load-c4r.c -- $R/$IMAGES/c4ix32.c4r < in.txt" raw.txt > /dev/null 2> err.txt ) || true
 python3 -I - $W/raw.txt $W <<'EOF'
 import re, sys
 raw = open(sys.argv[1], 'rb').read()
