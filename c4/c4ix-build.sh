@@ -9,7 +9,7 @@ C4=$(realpath $1)
 BITS=$2
 OUT=$3
 C=c4
-UNITS="bt_rt btop_tools btop_theme btop_config btop_log btop_draw btop_shared btop_input btop_menu btop btop_collect_c4ix"
+UNITS="bt_rt btop_tools btop_theme btop_config btop_log btop_draw btop_shared btop_input btop_menu btop btop_collect_c4ix btop_collect_hv"
 mkdir -p $OUT/o
 python3 -I $C/tools/gen_wcwidth.py include/widechar_width.hpp $OUT/wcwidth.c
 python3 -I $C/tools/gen_menu_tables.py src/btop_menu.cpp $OUT/menu_tables.c

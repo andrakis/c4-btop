@@ -1817,6 +1817,11 @@ char *proc_draw(VecProc *plist, int force_redraw, int data_same) {
 /* ======================================================================
    calcSizes
    ====================================================================== */
+/* vmtop's machines box (btop_collect_hv.c draws it; vm_nrows, the machines made, is its) */
+int vm_mode = 0;
+char *vm_box = 0;
+int vm_x = 1, vm_y = 1, vm_width = 0, vm_height = 0, vm_shown = 1, vm_redraw = 1, vm_nrows = 0;
+
 void draw_calcSizes(void) {
 	const char *boxes;
 	int cpu_bottom, mem_below_net, proc_left;
@@ -1951,6 +1956,19 @@ void draw_calcSizes(void) {
 		proc_height = term_height - cpu_height;
 		proc_x = proc_left ? 1 : term_width - proc_width + 1;
 		proc_y = (cpu_bottom && cpu_shown) ? 1 : cpu_height + 1;
+		/* vmtop: the machines above the tasks, in the proc box's column */
+		sset(&vm_box, "");
+		vm_height = 0;
+		if (vm_mode && vm_shown) {
+			vm_height = mini(vm_nrows + 3, proc_height / 2);
+			if (vm_height < 4) vm_height = 0;
+			else {
+				vm_x = proc_x; vm_y = proc_y; vm_width = proc_width;
+				proc_y += vm_height; proc_height -= vm_height;
+				vm_redraw = 1;
+				sset(&vm_box, draw_createBox(vm_x, vm_y, vm_width, vm_height, theme_c("proc_box"), 1, "machines", "", 5));
+			}
+		}
 		proc_select_max = proc_height - 3;
 		sset(&proc_box, draw_createBox(proc_x, proc_y, proc_width, proc_height, theme_c("proc_box"), 1, "proc", "", 4));
 	}

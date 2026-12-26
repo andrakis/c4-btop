@@ -253,6 +253,7 @@ static void runner_work(runner_conf *conf) {
 	b_clear(&output);
 	if (runner_stopping || global_resized) return;
 	runner_active = 1;
+	if (vm_mode) vm_collect(conf->no_update);   /* vmtop: every box's numbers, read once */
 	if ((all && vs_contains(&cfg_current_boxes, "cpu")) || seq(conf->box, "cpu")) {
 		cpu_info *cpu;
 		tr("cpu collect");
@@ -288,6 +289,8 @@ static void runner_work(runner_conf *conf) {
 		tr("proc draw");
 		if (!runner_pause_output) b_add(&output, proc_draw(proc, conf->force_redraw, conf->no_update));
 	}
+	if (vm_mode && vm_shown && proc_shown && (all || seq(conf->box, "proc")) && !runner_pause_output)
+		b_add(&output, vm_draw(conf->force_redraw, conf->no_update));
 	runner_active = 0;
 	tr("drawn");
 	if (runner_stopping) return;
@@ -403,6 +406,22 @@ int main(int argc, char **argv) {
 	global_start_time = time_s();
 	global_real_uid = global_set_uid = (int)getuid();
 	if (fr && *fr) frames_left = atoi(fr);
+	/* vmtop: run as vmtop (a link to btop), or btop --vm */
+	{
+		const char *base = strrchr(argv[0], '/') ? strrchr(argv[0], '/') + 1 : argv[0];
+		int i, j;
+		if (sstarts(base, "vmtop")) vm_mode = 1;
+		for (i = j = 1; i < argc; i++) {
+			if (seq(argv[i], "--vm")) vm_mode = 1;
+			else argv[j++] = argv[i];
+		}
+		argc = j;
+		argv[argc] = 0;
+		if (vm_mode && !vm_init()) {
+			fprintf(stderr, "%s\n", global_exit_error_msg);
+			return 1;
+		}
+	}
 	r = cli_parse(argc, argv, &cli);
 	if (r) {
 		if (r == 2) { cli_usage(); cli_help_hint(); }
@@ -521,6 +540,7 @@ int main(int argc, char **argv) {
 		const int term_sync = cfg_getB("terminal_sync");
 		if (term_sync) out_s(term_sync_start);
 		out_s(cpu_box ? cpu_box : ""); out_s(mem_box ? mem_box : ""); out_s(net_box ? net_box : ""); out_s(proc_box ? proc_box : "");
+		if (vm_mode) out_s(vm_box ? vm_box : "");
 		if (term_sync) out_s(term_sync_end);
 		fflush(stdout);
 	}

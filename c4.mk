@@ -8,7 +8,7 @@
 # wcwidth.c and menu_tables.c are made from btop's own widechar_width.hpp and
 # btop_menu.cpp by the tools in c4/tools.
 BTOP       := ports/btop
-BTOP_UNITS := bt_rt btop_tools btop_theme btop_config btop_log btop_draw btop_shared btop_input btop_menu btop btop_collect_c4ix
+BTOP_UNITS := bt_rt btop_tools btop_theme btop_config btop_log btop_draw btop_shared btop_input btop_menu btop btop_collect_c4ix btop_collect_hv
 BTOP_GEN   := wcwidth menu_tables
 BTOP_HDRS  := $(wildcard $(BTOP)/c4/src/*.h) $(wildcard src/c4ix/libc/include/*.h src/c4ix/libc/include/sys/*.h)
 BTOP_CC    := $(call lc32,-c 400000) -O $(IMG_G) -conforming -fno-builtin -c -D __C4IX__=1 -I src/c4ix/libc/include -I $(BTOP)/c4/src

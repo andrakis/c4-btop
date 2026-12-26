@@ -147,13 +147,17 @@ static char *normalize_frequency(double hz) {
 
 /* the clock the boot measured: cycles in a ms, so kHz; as MHz */
 char *cpu_get_cpuHz(void) {
-	int cpms = cpms_now();
+	int cpms;
+	if (vm_mode) return hv_cpu_hz();
+	cpms = cpms_now();
 	if (cpms <= 1000) return ts("");
 	return normalize_frequency((double)cpms / 1000);
 }
 
 static char *get_cpuName(void) {
-	char *s = slurp("/proc/cpuinfo"), *p, *e, *name;
+	char *s, *p, *e, *name;
+	if (vm_mode) return hv_cpu_name();
+	s = slurp("/proc/cpuinfo");
 	if (!s || !(p = strstr(s, "model name"))) return ts("c4m");
 	p = strchr(p, ':');
 	if (!p) return ts("c4m");
@@ -175,6 +179,7 @@ cpu_info *cpu_collect(int no_update) {
 	char *s, *p;
 	int ncore = 0, i, cpms;
 	i64 tot_user = 0, tot_sys = 0, tot_idle = 0;
+	if (vm_mode) return runner_stopping ? &current_cpu : hv_cpu_collect(no_update);
 	if (runner_stopping || (no_update && current_cpu.cpu_percent[0].n)) return cpu;
 	if (cfg_getB("show_cpu_freq")) sset(&cpu_cpuHz, cpu_get_cpuHz());
 	if ((s = slurp("/proc/loadavg"))) sscanf(s, "%lf %lf %lf", &cpu->load_avg[0], &cpu->load_avg[1], &cpu->load_avg[2]);
@@ -249,6 +254,11 @@ static u64 old_uptime_ms;
 
 u64 mem_get_totalMem(void) {
 	char *s;
+	if (vm_mode) {
+		i64 total, held, used, swap, swapused;
+		hv_mem_numbers(&total, &held, &used, &swap, &swapused);
+		return (u64)total << 10;
+	}
 	if (totalMem) return totalMem;
 	tr("total: slurp");
 	s = slurp("/proc/meminfo");
@@ -325,6 +335,7 @@ mem_info *mem_collect(int no_update) {
 	u64 tm;
 	char *s;
 	i64 heap, used, fre, cached, swap, swapfree;
+	u64 vm0_heap, vm0_free;
 	tr("mem: start");
 	mem = &current_mem;
 	tm = mem_get_totalMem();
@@ -336,6 +347,15 @@ mem_info *mem_collect(int no_update) {
 	heap = kv(s, "heap", 0); used = kv(s, "used", -1); fre = kv(s, "free", -1);
 	cached = kv(s, "cached", 0); swap = kv(s, "swap", 0); swapfree = kv(s, "swapfree", 0);
 	if (fre < 0) fre = used >= 0 ? heap - used : 0;
+	vm0_heap = (u64)heap << 10; vm0_free = (u64)fre << 10;
+	if (vm_mode) {
+		/* vmtop: c4pc's memory; used, what its running machines were given;
+		   swap, theirs together (VM 0's own stays its / below) */
+		i64 total, held, hused, hswap, hswapused;
+		hv_mem_numbers(&total, &held, &hused, &hswap, &hswapused);
+		fre = total - held; cached = 0; swap = hswap; swapfree = hswap - hswapused;
+		(void)hused;
+	}
 	mem->stats[MEM_FREE] = (u64)fre << 10;
 	mem->stats[MEM_CACHED] = (u64)cached << 10;
 	mem->stats[MEM_AVAILABLE] = mem->stats[MEM_FREE] + mem->stats[MEM_CACHED];
@@ -388,7 +408,7 @@ mem_info *mem_collect(int no_update) {
 		}
 		tr("mem: root");
 		if (!root_on_disk && (!fl.n || (exclude ? !vs_contains(&fl, "/") : vs_contains(&fl, "/")))) {
-			set_disk(mem, "/", "", "root", "ramfs", (i64)tm, (i64)mem->stats[MEM_FREE]);
+			set_disk(mem, "/", "", "root", "ramfs", (i64)vm0_heap, (i64)vm0_free);
 			vpush(seen, ts("/"));
 		}
 		/* disks gone: out of the map and the order */
@@ -431,19 +451,31 @@ static net_info *net_of(const char *iface) {
 net_info *net_collect(int no_update) {
 	const char *config_iface = cfg_getS("net_iface");
 	int net_sync = cfg_getB("net_sync"), net_auto = cfg_getB("net_auto"), i, d;
-	u64 new_timestamp = time_ms();
+	u64 new_timestamp = vm_mode ? hv_now_ms() : time_ms();
 	if (runner_stopping) return &empty_net;
+	if (new_timestamp <= timestamp && !no_update) new_timestamp = timestamp + 1;
 	if (!no_update) {
 		long ni[NI_WORDS];
 		memset(ni, 0, sizeof ni);
 		vs_freeall(&net_interfaces);
-		if (__c4ix_sys(SYS_NETCTL, 0, (long)ni, NI_WORDS) >= 0 && ni[NI_UP]) vpush(net_interfaces, xstrdup("net0"));
-		vpush(net_interfaces, xstrdup("lo"));
+		if (vm_mode) hv_net_list(&net_interfaces);   /* vmtop: every machine's card */
+		else {
+			if (__c4ix_sys(SYS_NETCTL, 0, (long)ni, NI_WORDS) >= 0 && ni[NI_UP]) vpush(net_interfaces, xstrdup("net0"));
+			vpush(net_interfaces, xstrdup("lo"));
+		}
 		for (i = 0; i < net_interfaces.n; i++) {
 			const char *iface = net_interfaces.a[i];
 			net_info *netif = net_of(iface);
 			u64 vals[2];
-			if (seq(iface, "net0")) {
+			const char *hip;
+			int hcon;
+			if (vm_mode) {
+				vals[0] = vals[1] = 0; hip = ""; hcon = 0;
+				hv_net_vals(iface, vals, &hip, &hcon);
+				netif->connected = hcon;
+				sset(&netif->ipv4, hip);
+			}
+			else if (seq(iface, "net0")) {
 				netif->connected = ni[NI_UP] != 0;
 				sset(&netif->ipv4, ni[NI_IP] ? ip_str(ni[NI_IP]) : "");
 				vals[0] = (u64)(unsigned)ni[NI_RXB];
@@ -621,6 +653,14 @@ VecProc *proc_collect(int no_update) {
 	double uptime = system_uptime();
 	int cmult = per_core ? (int)shared_coreCount : 1, i, j, n;
 	if (runner_stopping) return &current_procs;
+	/* vmtop: another machine chosen, so another list; a guest's from its record */
+	if (vm_mode && vm_take_changed()) {
+		for (i = 0; i < current_procs.n; i++) proc_info_free(&current_procs.a[i]);
+		current_procs.n = 0;
+		hv_proc_reset();
+		old_cputimes = 0;
+	}
+	if (vm_mode && vm_chosen() > 0) return hv_proc_collect(no_update);
 	proc_collect_begin(&pc);
 	memset(&found, 0, sizeof found);
 	if (no_update && current_procs.n) {
@@ -753,6 +793,7 @@ void shared_init(void) {
 		p = strchr(p, '\n');
 		if (p) p++;
 	}
+	if (vm_mode) ncpu = hv_ncpu();   /* vmtop: c4pc's processors */
 	shared_coreCount = ncpu > 0 ? ncpu : 1;
 	shared_page_size = 4096;
 	shared_clk_tck = 100;

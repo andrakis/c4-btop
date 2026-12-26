@@ -190,6 +190,13 @@ void input_process(const char *key) {
 		else if (strlen(key) == 1 && isint_(key)) {
 			static const char *boxes[5] = { "", "cpu", "mem", "net", "proc" };
 			int intKey = atoi(key);
+			if (vm_mode && intKey == 5) {   /* vmtop: the machines box */
+				vm_shown = !vm_shown;
+				draw_calcSizes();
+				draw_update_clock(1);
+				runner_run("all", 0, 1);
+				return;
+			}
 			if (intKey == 0 || intKey > 4) return;
 			if (!cfg_toggle_box(boxes[intKey])) { menu_show(MENU_SIZEERROR, -1); return; }
 			cfg_current_preset = -1;
@@ -220,6 +227,14 @@ void input_process(const char *key) {
 			return;
 		}
 		else if (seq(key, "ctrl_r")) { global_reload_conf = 1; return; }
+		else if (vm_mode && is_in(key, "<", ">", (char *)0)) {   /* vmtop: whose tasks */
+			vm_choose(seq(key, ">") ? 1 : -1);
+			cfg_setI("selected_pid", 0);
+			cfg_setB("show_detailed", 0);
+			proc_selected = 0; proc_start = 0;
+			runner_run("all", 0, 1);
+			return;
+		}
 		else if (seq(key, "mouse_release")) dragging_scroll = 0;
 		else keep_going = 1;
 		if (!keep_going) return;

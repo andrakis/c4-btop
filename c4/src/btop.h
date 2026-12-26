@@ -360,4 +360,28 @@ VecProc *proc_collect(int no_update);
 net_info *net_current(const char *iface);  /* Net::current_net.at(iface), or 0 */
 void cpu_update_core_mapping(void);        /* Cpu::core_mapping = get_core_mapping() */
 int proc_set_priority(int pid, int priority);
+
+/* ---- vmtop (btop_collect_hv.c): btop in VM 0 of c4pc's hypervisor, the
+   whole c4pc in its boxes and a machines box; vm_mode 0 is plain btop ---- */
+extern int vm_mode;
+extern char *vm_box;
+extern int vm_x, vm_y, vm_width, vm_height, vm_shown, vm_redraw, vm_nrows;   /* btop_draw.c's */
+int vm_init(void);                         /* 1: it can run here */
+void vm_collect(int no_update);            /* the hypervisor's answers for this update */
+char *vm_draw(int force_redraw, int data_same);
+int vm_rows(void);                         /* machines made */
+int vm_chosen(void);                       /* whose tasks the proc box shows: 0 VM 0 */
+void vm_choose(int step);
+int vm_take_changed(void);
+char *vm_tasks_label(void);
+int hv_ncpu(void);
+u64 hv_now_ms(void);
+char *hv_cpu_name(void);
+char *hv_cpu_hz(void);
+cpu_info *hv_cpu_collect(int no_update);
+void hv_mem_numbers(i64 *total, i64 *held, i64 *used, i64 *swap, i64 *swapused);
+void hv_net_list(VecS *names);
+int hv_net_vals(const char *iface, u64 *vals, const char **ip, int *connected);
+VecProc *hv_proc_collect(int no_update);
+void hv_proc_reset(void);
 #endif
