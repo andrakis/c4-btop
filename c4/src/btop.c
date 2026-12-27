@@ -358,6 +358,20 @@ void runner_run(const char *box, int no_update, int force_redraw) {
 	}
 }
 
+/* /dev/tty... is a text console's, which upstream takes for Linux's: 16
+   colours and ASCII. C4IX's libc names every terminal that is no pty
+   /dev/tty: its console (a character device: the c4pc console draws 16
+   colours and CP437) and the desktop Terminal's pipes, which have a window
+   size and draw 256 colours and UTF-8 (src/winkit/textgrid.c in c4). Only
+   the console is a real tty there */
+static int real_tty(void) {
+#ifdef __C4IX__
+	struct stat st;
+	if (fstat(0, &st) == 0 && S_ISFIFO(st.st_mode)) return 0;
+#endif
+	return 1;
+}
+
 static void configure_tty_mode(int force_tty) {
 	if (force_tty != -1) {
 		cfg_setB("tty_mode", force_tty);
@@ -367,7 +381,7 @@ static void configure_tty_mode(int force_tty) {
 		cfg_setB("tty_mode", 1);
 		logger_debug("TTY mode set via config");
 	}
-	else if (term_current_tty && sstarts(term_current_tty, "/dev/tty")) {
+	else if (term_current_tty && sstarts(term_current_tty, "/dev/tty") && real_tty()) {
 		cfg_setB("tty_mode", 1);
 		logger_debug("Auto detect real TTY");
 	}
