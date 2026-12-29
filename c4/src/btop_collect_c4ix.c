@@ -29,35 +29,38 @@
 #include <math.h>
 #include <unistd.h>
 
-int __c4ix_sys(int num, int a, int b, int c);
+/* libc's (its sys.h): the kernel takes and writes words, a long in either
+   64-bit model (plan-lp64; an int is 4 bytes under c4lc -mlp64) */
+long __c4ix_sys(int num, long a, long b, long c);
 enum { SYS_CPUSTAT = 229, SYS_NICE = 243, SYS_STATFS = 251, SYS_NETCTL = 262, SYS_TASKARGS = 282, UNICE_ASK = 99, UNICE_NONE = -100 };
 enum { NI_UP = 0, NI_MAC = 1, NI_IP = 7, NI_MASK = 8, NI_RX = 9, NI_RXB = 10, NI_TX = 11, NI_TXB = 12, NI_LO = 14, NI_WORDS = 24 };
 enum { TS_READY = 1, TS_RUNNING = 2, TS_ZOMBIE = 3, TS_WAITING = 4, TS_BLOCKED = 5, TS_SLEEPING = 6, TS_VFORK = 7 };
 enum { CPUSTAT_NAME = 16, CPU_MAXT = 128, CPUSTAT_CPUS = 16 };
 
-/* the kernel's struct cpustat and struct cpustat_task (cpustat.h) */
+/* the kernel's struct cpustat and struct cpustat_task (cpustat.h): its
+   words are longs */
 struct cpustat {
-	int ntasks, ms, napms, idle;
+	long ntasks, ms, napms, idle;
 	long long gone_user, gone_kernel;
-	int heap, heapused, ncpu;
-	int idles[CPUSTAT_CPUS];
-	int cnap[CPUSTAT_CPUS];
+	long heap, heapused, ncpu;
+	long idles[CPUSTAT_CPUS];
+	long cnap[CPUSTAT_CPUS];
 	long long cbusy[CPUSTAT_CPUS];
 	long long cidle[CPUSTAT_CPUS];
-	int cpms, total;
+	long cpms, total;
 };
 struct cpustat_task {
-	int id, parent, state, privs, nsyscalls;
+	long id, parent, state, privs, nsyscalls;
 	long long user, kernel;
-	int mem, cpu;
+	long mem, cpu;
 	char name[CPUSTAT_NAME];
 };
 /* ... and since B2 of plan-btop.md (c4 c4pc-btop2): when each was made,
    and a thread's process, with SYS_TASKARGS for its command line */
 struct cpustat_task2 {
-	int id, parent, state, privs, nsyscalls;
+	long id, parent, state, privs, nsyscalls;
 	long long user, kernel;
-	int mem, cpu, start, tgid;
+	long mem, cpu, start, tgid;
 	char name[CPUSTAT_NAME];
 };
 
@@ -363,7 +366,8 @@ mem_info *mem_collect(int no_update) {
 		memset(&seen, 0, sizeof seen);
 		for (p = mounts; p && *p; ) {
 			char dev[32], at[256], type[16], rw[8];
-			int fs[8], k;
+			long fs[8];
+			int k;
 			type[0] = rw[0] = 0;
 			if (sscanf(p, "%31s %255s %15s %7s", dev, at, type, rw) >= 2) {
 				int keep = 1;
@@ -371,7 +375,7 @@ mem_info *mem_collect(int no_update) {
 				if (fl.n) keep = exclude ? !vs_contains(&fl, at) : vs_contains(&fl, at);
 				tr(tcat("mem: mount ", at, (char *)0));
 				memset(fs, 0, sizeof fs);
-				if (keep && __c4ix_sys(SYS_STATFS, (int)(long)at, (int)(long)fs, 0) >= 0) {
+				if (keep && __c4ix_sys(SYS_STATFS, (long)at, (long)fs, 0) >= 0) {
 					i64 bs = fs[0];
 					const char *name = seq(at, "/") ? "root" : (strrchr(at, '/') ? strrchr(at, '/') + 1 : at);
 					set_disk(mem, at, dev, name, type[0] ? type : "ext2", (i64)(unsigned)fs[1] * bs, (i64)(unsigned)fs[2] * bs);
@@ -430,10 +434,10 @@ net_info *net_collect(int no_update) {
 	u64 new_timestamp = time_ms();
 	if (runner_stopping) return &empty_net;
 	if (!no_update) {
-		int ni[NI_WORDS];
+		long ni[NI_WORDS];
 		memset(ni, 0, sizeof ni);
 		vs_freeall(&net_interfaces);
-		if (__c4ix_sys(SYS_NETCTL, 0, (int)(long)ni, NI_WORDS) >= 0 && ni[NI_UP]) vpush(net_interfaces, xstrdup("net0"));
+		if (__c4ix_sys(SYS_NETCTL, 0, (long)ni, NI_WORDS) >= 0 && ni[NI_UP]) vpush(net_interfaces, xstrdup("net0"));
 		vpush(net_interfaces, xstrdup("lo"));
 		for (i = 0; i < net_interfaces.n; i++) {
 			const char *iface = net_interfaces.a[i];
@@ -634,11 +638,11 @@ VecProc *proc_collect(int no_update) {
 			int k;
 			memset(b, 127, sizeof(struct cpustat_task2));
 			has_taskargs = 0;
-			if (__c4ix_sys(SYS_CPUSTAT, (int)(long)&snap_h, (int)(long)b, 1) >= 1)
+			if (__c4ix_sys(SYS_CPUSTAT, (long)&snap_h, (long)b, 1) >= 1)
 				for (k = (int)sizeof(struct cpustat_task); k < (int)sizeof(struct cpustat_task2); k++)
 					if (b[k] != 127) has_taskargs = 1;
 		}
-		n = __c4ix_sys(SYS_CPUSTAT, (int)(long)&snap_h, has_taskargs ? (int)(long)snap_t2 : (int)(long)snap_t, CPU_MAXT);
+		n = __c4ix_sys(SYS_CPUSTAT, (long)&snap_h, has_taskargs ? (long)snap_t2 : (long)snap_t, CPU_MAXT);
 		if (n < 0) n = 0;
 		/* the machine's cycles since boot: every CPU's busy and idle, with the naps */
 		cputimes = 0;
@@ -674,7 +678,7 @@ VecProc *proc_collect(int no_update) {
 				sset(&z.cmd, name);
 				if (has_taskargs) {
 					char args[256];
-					if (__c4ix_sys(SYS_TASKARGS, t->id, (int)(long)args, (int)sizeof args) > 0) sset(&z.cmd, args);
+					if (__c4ix_sys(SYS_TASKARGS, t->id, (long)args, (long)sizeof args) > 0) sset(&z.cmd, args);
 				}
 				sset(&z.user, t->privs ? "root" : "kernel");
 				/* its start in Linux's ticks (clk_tck 100) since boot: the

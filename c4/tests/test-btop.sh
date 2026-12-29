@@ -14,13 +14,13 @@
 # 64-bit system, the 64-bit disk's /bin/btop (ILP64, or LP64 when the disk
 # was made with PORTS_LP64=1: plan-lp64 L8a), booted on c4pc-host64w with
 # the MMU, the commands its console's input (c4's make c4pc-host64w
-# .c4pc/disk64.tar first). Its frames are in .btop/test64.
+# .c4pc/disk64.tar first); its CPU is "c4m 64-bit". Its frames are in
+# .btop/test64.
 set -u
 IMAGES=${IMAGES:-src/c4bb/images}
 DISK=$IMAGES/disk
 W=$(pwd)/.btop/test
 E="HOME=/tmp BTOP_NOTTY=1 BTOP_SIZE=40x120 BTOP_TIME=1765000000 BTOP_FRAMES=3"
-CPUNAME=c4m
 if [ "${1:-}" = c4pc64 ]; then
 	W=$(pwd)/.btop/test64 D64=.c4pc/disk64
 	for f in c4pc-host64w $D64/c4ix.c4r $D64/c4ix.vfs.txt; do
@@ -38,7 +38,6 @@ if [ "${1:-}" = c4pc64 ]; then
 		printf 'echo @@@ end\nshutdown\n'
 	} > $W/in.txt
 	timeout 1800 ./c4pc-host64w -s --mmu -hz 200 -m 128 -d $D64 $D64/c4ix.c4r < $W/in.txt > $W/raw.txt 2> $W/err.txt || true
-	CPUNAME=
 else
 for f in c4m32 load-c4r.c $IMAGES/c4ix32.c4r $DISK/c4ix-sh.c4r $DISK/c4ix-vfsload.c4r $IMAGES/build/lib/libc.c4s; do
 	[ -f $f ] || { echo "test-btop: $f is not built (make c4bb-images)"; exit 1; }
@@ -91,7 +90,7 @@ check "the cpu box"               plain "cpu"
 check "the mem box"               plain "mem"
 check "the net box"               plain "net"
 check "the proc box"              plain "proc"
-[ -n "$CPUNAME" ] && check "C4IX's CPU name"           plain "$CPUNAME"
+check "C4IX's CPU name"           plain "c4m"
 check "btop in the process list"  plain "btop"
 check "24-bit colours"            plain "38;2;"
 check "braille graphs"            plain "⣿\|⣀\|⡀\|⢀"
