@@ -25,6 +25,13 @@ c4's `docs/` (and helios `~/gate/plans/plan-btop.md`).
   32 and 64 bits, against upstream's C++ built by g++ -- every line the same.
 - `sh c4/tests/b0/c4ix.sh C4` then `sh c4/tests/b0/c4ix-run.sh C4`, with C4 a built c4 tree:
   the same, compiled by c4lc and run under C4IX on c4m (64 bits) and c4m32 (32 bits).
+- c4's `make test-btop` (`tests/test-btop.sh`): `/bin/btop` of c4's 32-bit images under
+  C4IX on c4m32, its frames checked; `make test-btop BTOP_TEST=c4pc64` the same for the
+  64-bit disk's btop on c4pc-host64w, ILP64, or LP64 (c4lc `-mlp64`, against
+  `/lib/lp64/libc.c4s`) when c4 made the disk with `PORTS_LP64=1` (plan-lp64 L8a).
+  `src/btop_collect_c4ix.c`'s copies of the kernel's records (cpustat.h's, SYS_STATFS's,
+  SYS_NETCTL's) are words, `long`, as the kernel writes them: with `int`s an LP64 btop's
+  SYS_CPUSTAT overran them and it fell over after its first frame.
 
 ## Licence
 
