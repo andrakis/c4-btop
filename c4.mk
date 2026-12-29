@@ -30,8 +30,13 @@ btop-objs: $(BTOP_UNITS:%=.btop/%.c4o) $(BTOP_GEN:%=.btop/%.c4o)
 PORT_OBJS += btop-objs
 PHONY += btop-objs
 
-# test-btop: c4/tests/test-btop.sh (c4/tests/README.md)
+# c4pc's 64-bit disk (src/c4pc/disk64.sh) compiles the units again
+.c4pc/disk64.tar: $(BTOP_UNITS:%=$(BTOP)/c4/src/%.c) $(wildcard $(BTOP)/c4/src/*.h) $(BTOP)/c4-images.sh
+
+# test-btop: c4/tests/test-btop.sh (c4/tests/README.md). BTOP_TEST=c4pc64
+# runs the 64-bit disk's btop instead (make c4pc-host64w .c4pc/disk64.tar
+# first; LP64 when that was made with PORTS_LP64=1)
 test-btop: btop-objs c4bb-images
-	sh $(BTOP)/c4/tests/test-btop.sh
+	sh $(BTOP)/c4/tests/test-btop.sh $(BTOP_TEST)
 PORT_TESTS += test-btop
 PHONY += test-btop
