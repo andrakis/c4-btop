@@ -1,7 +1,8 @@
 #!/bin/sh
 # run.sh C4 BITS -- vmtop against its fixture (mkfix.py), under C4IX on c4m
 # (64) or c4m32 (32), with no terminal (BTOP_NOTTY), at a fixed size and
-# clock: the fork's btop (c4ix-build.sh C4 BITS .c4btop/ixBITS first), run as
+# clock: the fork's btop (c4ix-build.sh C4 BITS .c4btop/ixBITS first; BITS 32,
+# 64 or lp64), run as
 # vmtop, btop --vm and plain btop, with keys choosing each machine. From the
 # fork's root. Frames in .c4btop/ixBITS/vmtop/*.txt.
 set -u
@@ -10,12 +11,14 @@ BITS=$2
 B=$(realpath .c4btop/ix$BITS)
 D=$B/vmtop
 rm -rf $D; mkdir -p $D/themes
-if [ $BITS = 64 ]; then L=$C4/.c4pc/d64/lib; M=$C4/c4m; K=$C4/c4ix.c4r; cp $C4/c4ix-sh.c4r $D/
+if [ $BITS = 64 ] || [ $BITS = lp64 ]; then L=$C4/.c4pc/d64/lib; M=$C4/c4m; K=$C4/c4ix.c4r; cp $C4/c4ix-sh.c4r $D/
 	$C4/c4sc-host -c 400000 compile -O -c -I $C4/src/c4ix/include $C4/src/c4ix/user/vfsload.c $D/vfsload.c4o > /dev/null
 	$C4/c4rlink $D/vfsload.c4o $C4/libc4ix.c4l -o $D/c4ix-vfsload.c4r > /dev/null; rm -f $D/vfsload.c4o $D/vfsload.pp.c
 else L=$C4/src/c4bb/images/build/lib; M=$C4/c4m32; K=$C4/src/c4bb/images/c4ix32.c4r
 	cp $C4/src/c4bb/images/disk/c4ix-sh.c4r $C4/src/c4bb/images/disk/c4ix-vfsload.c4r $D/; fi
 cp $L/libc.c4s $L/libc4ix.c4s $D/
+# an LP64 program's libraries, which the loader maps for it (c4's disk64.sh)
+[ $BITS = lp64 ] && { mkdir -p $D/lp64; cp $L/lp64/libc.c4s $L/lp64/libc4ix.c4s $D/lp64/; }
 cp $B/btop.c4r $D/
 cp themes/*.theme $D/themes/
 python3 -I c4/tests/vmtop/mkfix.py $D/fix
@@ -28,6 +31,7 @@ printf '>\ndown\ndown\ndown\nenter\n' > $D/kdet.txt
 	echo "/: root"
 	printf '\tbin/:\n\t\tbtop: btop.c4r\n\t\tvmtop: btop.c4r\n'
 	printf '\tlib/:\n\t\tlibc.c4s: libc.c4s\n\t\tlibc4ix.c4s: libc4ix.c4s\n'
+	[ $BITS = lp64 ] && printf '\t\tlp64/:\n\t\t\tlibc.c4s: lp64/libc.c4s\n\t\t\tlibc4ix.c4s: lp64/libc4ix.c4s\n'
 	printf '\tusr/:\n\t\tshare/:\n\t\t\tbtop/:\n\t\t\t\tthemes/:\n'
 	for t in $D/themes/*.theme; do n=$(basename $t); printf '\t\t\t\t\t%s: themes/%s\n' "$n" "$n"; done
 	printf '\ttmp/:\n'
