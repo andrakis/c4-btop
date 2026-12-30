@@ -23,7 +23,7 @@ c4ix64)
     BTM= BTP=btop_ BTL=$T/lib
     [ "${PORTS_LP64:-}" = 1 ] && { BTM=-mlp64 BTP=lp64/btop_ BTL=$T/lib/lp64; say "btop LP64"; mkdir -p $T/lp64; }
     par "$BTM -conforming -fno-builtin -c -D __C4IX__=1 -I src/c4ix/libc/include -I ports/btop/c4/src" $BTP ports/btop/c4/src \
-        bt_rt btop_tools btop_theme btop_config btop_log btop_draw btop_shared btop_input btop_menu btop btop_collect_c4ix
+        bt_rt btop_tools btop_theme btop_config btop_log btop_draw btop_shared btop_input btop_menu btop btop_collect_c4ix btop_collect_hv
     par "$BTM -conforming -fno-builtin -c -D __C4IX__=1 -I src/c4ix/libc/include -I ports/btop/c4/src" $BTP .btop wcwidth menu_tables
     $LINK $T/${BTP}*.c4o -l $BTL/libc.c4s -o "$OUT/c4ix-btop.c4r" > /dev/null ;;
 esac
